@@ -1,0 +1,29 @@
+[project]
+name = "arb"
+version = "0.1.0"
+description = "Autonomous crypto arbitrage bot — shadow-first. Plan: implementation.md, map: structure.md"
+requires-python = ">=3.11"
+dependencies = [
+    "ccxt>=4.3",              # REST + ccxt.pro WebSockets (§16)
+    "pydantic>=2.7",          # config/data validation
+    "pydantic-settings>=2.2",
+    "asyncpg>=0.29",          # PostgreSQL
+    "PyYAML>=6.0",
+    "structlog>=24.1",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+dashboard = ["textual>=0.58", "rich>=13.7"]   # Phase 3 (§9)
+dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

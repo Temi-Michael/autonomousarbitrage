@@ -1,0 +1,32 @@
+# Per-venue facts: endpoints, testnet flags, rate budgets, fallback fees.
+# Roles decided in implementation.md §17 D5. No secrets here.
+
+binance:
+  enabled: true
+  role: primary               # triangular home (deepest books, most triangle paths)
+  mode: testnet               # testnet | live
+  rest: https://api.binance.com
+  ws: wss://stream.binance.com:9443
+  testnet_rest: https://testnet.binance.vision
+  testnet_ws: wss://stream.testnet.binance.vision
+  rate_budget:
+    rest_weight_per_min: 6000 # §6.4 — 429 → 418 ban escalation; stay well under
+  fallback_fees:              # used until authenticated fee fetch is possible (§7)
+    maker_pct: 0.10
+    taker_pct: 0.10
+
+bybit:
+  enabled: true
+  role: second                # cross-exchange shadow feed
+  mode: testnet
+  rest: https://api.bybit.com
+  ws: wss://stream.bybit.com/v5/public/spot
+  testnet_rest: https://api-testnet.bybit.com
+  testnet_ws: wss://stream-testnet.bybit.com/v5/public/spot
+  rate_budget:
+    rest_req_per_sec: 10      # conservative default; per-endpoint limits vary
+  fallback_fees:
+    maker_pct: 0.10
+    taker_pct: 0.10
+
+# Reserve venues (KYC done, not yet wired): okx, bitget, gateio — §4, §18.

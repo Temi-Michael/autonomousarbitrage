@@ -1,0 +1,23 @@
+# Tunables — NO secrets, ever (those live in .env).
+# Defaults mirror the setup wizard (implementation.md §9.3); re-run
+# `python -m arb.setup` any time to change them interactively.
+
+strategy:
+  # What the EXECUTOR may act on. Detection always watches both strategies —
+  # switching never loses shadow data (§9.3).
+  execute: shadow-only        # triangular | cross | both | shadow-only
+
+markets:
+  # Starting universe (§17 D6) — shadow data will refine this list.
+  triangles:                  # all on Binance, the triangular home (D5)
+    - [USDT, BTC, ETH]
+    - [USDT, BTC, SOL]
+    - [USDT, ETH, SOL]
+  cross_pairs:                # same-quote rule: USDT vs USDT only (§13.1)
+    - symbol: BTC/USDT
+      venues: [binance, bybit]
+
+thresholds:
+  min_net_edge_pct: 0.15      # §7.1 structural floor; re-tune via shadow replay (§13.5)
+  max_trade_usd: 100          # §8.4 capital decision
+  daily_loss_halt_pct: 2.0    # §8.2 circuit breaker
