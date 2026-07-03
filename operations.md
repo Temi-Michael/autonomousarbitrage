@@ -74,14 +74,61 @@ scripts/launchd.sh uninstall   # fully off, auto-start disabled, Mac may sleep a
 `main.py` handles the signal cleanly (closes exchanges, flushes the writer);
 in shadow mode a hard kill risks nothing anyway. launchd then restarts it.
 
-## 3. Watching it: the log
+## 3. Step-by-step: getting it running, from ANY state
+
+The whole system is two moving parts, in dependency order:
+
+```
+1. Docker Desktop  →  Postgres container   (the memory)
+2. launchd         →  the bot              (the worker)
+```
+
+The bot **heals itself whenever the database returns** — while Postgres is
+gone it crash-loops harmlessly (each attempt retries the DB for ~60 s, exits,
+launchd relaunches it ~10 s later), and the first attempt after Postgres is
+back connects and resumes. You never restart the bot because of a database
+problem; you only ever have to bring Docker back.
+
+**Not sure what state anything is in? Run the universal sequence — every step
+is a harmless no-op if that part is already running:**
+
+```bash
+open -a Docker                 # 1. start Docker Desktop (does nothing if running)
+docker compose up -d           # 2. start Postgres (does nothing if up)
+scripts/launchd.sh status      # 3. is the bot alive?
+```
+
+Then read step 3's output:
+
+| Status says | Meaning | Do |
+|-------------|---------|----|
+| `state = running` + a recent `"status"` log line | healthy | nothing |
+| `state = running`, `last exit code = 1` | it crashed while DB was away and launchd revived it — by design | nothing |
+| installed but not running | you ran `stop` earlier | `scripts/launchd.sh start` |
+| `not installed` | never installed / uninstalled | `scripts/launchd.sh install` |
+
+**Or look up exactly what you did:**
+
+| You did / your state | What to type |
+|----------------------|--------------|
+| Rebooted or logged in | Nothing — everything auto-starts (requires Docker Desktop → Settings → General → *Start when you sign in*) |
+| Quit Docker Desktop and/or stopped the container | `open -a Docker` then `docker compose up -d` — the bot fixes itself within ~a minute |
+| Ran `scripts/launchd.sh stop` | `scripts/launchd.sh start` |
+| Ran `scripts/launchd.sh uninstall` | `scripts/launchd.sh install` |
+| Edited `config/settings.yaml` or `.env` | `scripts/launchd.sh restart` |
+| Fresh machine / fresh `git clone` | README quick start (venv, `pip install`, `cp .env.example .env`) → `docker compose up -d` → `scripts/launchd.sh install` |
+
+After any of these, `scripts/launchd.sh status` is the confirmation; a fresh
+`"starting"` line followed a minute later by a `"status"` line means all is well.
+
+## 4. Watching it: the log
 
 ```
 tail -f logs/bot.log        # or: scripts/launchd.sh logs
 ```
 
 The terminal/log **never shows opportunities** — those go straight to Postgres
-(see §5). The log carries only rare events (startup, reconnects, errors) plus
+(see §6). The log carries only rare events (startup, reconnects, errors) plus
 **one status line per 60 seconds**. Annotated real example:
 
 ```json
@@ -91,7 +138,7 @@ The terminal/log **never shows opportunities** — those go straight to Postgres
                "reconnects": 0,            ← WebSocket re-establishments
                "guard_rejects": {},        ← broken books thrown away, by reason
                "silent_for_ms": 42,        ← time since last update from this venue
-               "lag_ms": {"p50": 6, "p95": 14, "p99": 19}},   ← see §4
+               "lag_ms": {"p50": 6, "p95": 14, "p99": 19}},   ← see §5
    "bybit":   {...}},
  "written": 646,                           ← opportunity rows inserted to DB
  "dropped": 0}                             ← rows lost (queue overflow / DB down)
@@ -102,7 +149,7 @@ Growth is a few MB/day — truncate `logs/bot.log` whenever you like; the bot
 reopens nothing (launchd holds the file) so do it between restarts, or just
 let it grow for the study and delete after.
 
-## 4. Vocabulary — what the numbers mean
+## 5. Vocabulary — what the numbers mean
 
 **Latency / lag** — time between the exchange stamping a book update and our
 code receiving it. You are always looking slightly into the past; the question
@@ -158,11 +205,11 @@ Losing shadow samples beats stalling the feed loop — but investigate.
 | `lag_ms.p99` | tens of ms | hundreds of ms sustained |
 | `dropped` | 0 | anything persistent > 0 |
 
-## 5. How opportunity logging actually works (it is NOT "every 60 s")
+## 6. How opportunity logging actually works (it is NOT "every 60 s")
 
 Two different clocks, easily confused:
 
-- The **60-second line** (§3) is a *status summary*. It contains no opportunities.
+- The **60-second line** (§4) is a *status summary*. It contains no opportunities.
 - **Opportunity logging is continuous and event-driven.** Every book update
   (up to ~70/s measured) triggers a rescan; every result passes through the
   throttle in `store/repo.OpportunityWriter`, which decides write-or-skip:
@@ -178,7 +225,7 @@ Measured effect: ~6,000 scans in 90 s became ~1,277 rows — unlimited detection
 throttled recording, ~820 K rows/day ≈ 10–12 GB per 4-week study (fine locally;
 `logging.heartbeat_sec` is the lever if disk matters — implementation.md §11.3).
 
-## 6. Which stop do I want? (decision table)
+## 7. Which stop do I want? (decision table)
 
 | Situation | Do this |
 |-----------|---------|

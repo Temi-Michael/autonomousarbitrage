@@ -53,6 +53,10 @@ scripts/launchd.sh stop       # clean stop; 'start' or next login resumes
 scripts/launchd.sh uninstall  # fully off
 ```
 
+Confused about what state things are in? **[operations.md §3](operations.md)**
+has the from-any-state recovery steps — the universal sequence is:
+`open -a Docker` → `docker compose up -d` → `scripts/launchd.sh status`.
+
 Testnet is the default. `ARB_ENV=live` additionally requires an explicit
 confirmation flag — accidental live trading is structurally hard.
 
