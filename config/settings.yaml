@@ -21,3 +21,13 @@ thresholds:
   min_net_edge_pct: 0.15      # §7.1 structural floor; re-tune via shadow replay (§13.5)
   max_trade_usd: 100          # §8.4 capital decision
   daily_loss_halt_pct: 2.0    # §8.2 circuit breaker
+  capital_buffer_pct: 10      # §8.5 — never plan a cycle against 100% of balance
+
+logging:
+  # Opportunity-log throttle (§11.3): band-crossing OR heartbeat OR above-threshold.
+  edge_band_pct: 0.02
+  heartbeat_sec: 1
+
+retention:
+  opportunities_days: 90      # §11.3 — roll up then prune; never during a shadow study
+  # fills/orders/intents/reports: never pruned (tax-grade, §10.3)

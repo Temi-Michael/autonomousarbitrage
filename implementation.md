@@ -457,6 +457,23 @@ evaluation, not after.
   the only legitimate lever on dollars is capital, added stepwise after the
   percentage is proven. — CLI vs GUI
 
+### 8.5 Deployable-capital buffer (recorded 2026-07-02, user Q)
+
+The bot never plans a cycle against 100% of the wallet balance. **Deployable
+capital = balance × (1 − buffer), buffer default 10%** (`capital_buffer_pct` in
+settings.yaml). Mechanical reasons, not caution theater:
+
+1. **In-kind fees** (§12.3): leg 1's fee is taken in the asset bought, so leg 2
+   has less to spend than the pre-fee plan assumed.
+2. **Precision rounding**: step-size rounding is always *down*; a plan built on
+   the full balance can exceed it by dust after rounding elsewhere — and
+   exchanges reject orders over balance by even 0.000001.
+3. **Unwind fuel**: if a middle leg fails, closing the stranded asset costs one
+   more fee, which must be payable without touching the failed plan's math.
+
+At $100 → ~$90 deployable, still far above the ~$5–6 min notionals verified in
+Phase 1.
+
 ### 9.1 Decision (2026-07-02 — D4): CLI first, GUI deferred to Phase 7
 
 | | CLI (Rich/Textual live terminal) | Web GUI (FastAPI + React) |
@@ -591,6 +608,25 @@ jurisdictions — the export must exist from day one, not reconstructed later.
 
 Analytics runs as a **separate process reading the database** — never inside the
 trading loop. A slow pandas computation must never delay an order.
+
+### 11.3 Opportunity-log volume & retention (recorded 2026-07-02, user Q)
+
+Raw scan output would be absurd (~10 book updates/sec × 4 paths ≈ 3.5M rows/day),
+so **logging is throttled at the source**, not cleaned up afterwards:
+
+- Write an `opportunities` row only when (a) net edge moves across a 0.02% band,
+  (b) a 1-second-per-path heartbeat fires, or (c) the opportunity is above
+  threshold (always logged, never throttled).
+- Expected volume: ~300–400K rows/day ≈ 150–200 MB/day → a 4-week shadow run
+  totals ~5–8 GB. Fine on local disk.
+
+**Retention rules:**
+1. **Never prune during or before analyzing a shadow run** — below-threshold rows
+   are the threshold-replay dataset (§13.5); deleting them destroys the study.
+2. After analysis: raw `opportunities` rows older than 90 days are rolled up into
+   daily per-path aggregates, then pruned (config: `retention.opportunities_days`).
+3. `fills`, `orders`, `intents`, `reports` are **never pruned** — tax-grade
+   records (§10.3).
 
 ---
 
