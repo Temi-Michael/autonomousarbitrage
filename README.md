@@ -39,6 +39,7 @@ cp .env.example .env
 | `python -m arb.setup` | one-shot setup wizard: strategy, venues, thresholds |
 | `python -m arb.main` | the bot: feeds → detection → (after Phase 4 GO) execution |
 | `python -m arb.dashboard` | Textual CLI dashboard, read-only over Postgres |
+| `python -m arb.analytics.shadow_report` | GO/NO-GO analysis: threshold replay over recorded data (operations.md §8) |
 
 ## Unattended running (Phase 3 — the shadow study)
 

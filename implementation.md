@@ -924,6 +924,9 @@ commands, how to read the log/status line, what's normal vs. worrying.
       finishes with the uptime record to show for it*
 - [ ] CLI dashboard v1 reading from DB
 - [ ] Analysis: opportunity frequency, size, duration, per-pair/per-venue distribution
+      — *tool built 2026-07-03 (`analytics/shadow_report.py`, runbook operations.md §8):
+      §13.5 replay verified on day-one data (verdict honestly negative, as expected);
+      box closes when the full-study analysis is recorded at the GO/NO-GO gate*
 - [ ] **GO/NO-GO:** would-have-been P&L clearly positive after realistic fees+slippage?
       If NO → change pairs/venues/strategy and re-run. **Do not proceed to Phase 4 on hope.**
 

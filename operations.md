@@ -235,7 +235,63 @@ throttled recording, ~820 K rows/day ≈ 10–12 GB per 4-week study (fine local
 | Frozen / acting strange | `kill <pid>` — clean handler, launchd revives it |
 | Postgres down | nothing — bot logs `dropped`, reconnects when DB returns; restart it if you want a clean slate |
 
+## 8. The shadow report — running the analysis yourself
+
+The report answers, from recorded data only: *"would this have made money, and
+at which minimum-edge setting?"* It is pure arithmetic over the `opportunities`
+table — it places no orders, touches no keys, and can't disturb the bot (§11.2).
+
+### From any state, step by step
+
+The report needs exactly one thing running: **Postgres**. The bot itself is
+irrelevant (running, stopped, crashed — the report only reads what's already
+recorded).
+
+```bash
+cd ~/Desktop/claudeBot/autonomousArbitrage   # 1. be in the repo
+open -a Docker                               # 2. no-op if already running
+docker compose up -d                         # 3. no-op if already up
+source .venv/bin/activate                    # 4. or use .venv/bin/python directly
+python -m arb.analytics.shadow_report        # 5. prints the report
+```
+
+If step 5 prints "No opportunity rows in the selected period" the database is
+empty for that window — the bot hasn't been collecting; see §3 to start it.
+
+### Useful variants
+
+```bash
+python -m arb.analytics.shadow_report --days 7            # last week only
+python -m arb.analytics.shadow_report --out report.md     # also save to a file
+python -m arb.analytics.shadow_report --store             # also archive into the reports table
+python -m arb.analytics.shadow_report --grid 0.10,0.15,0.20   # custom threshold sweep
+python -m arb.analytics.shadow_report --latency-ms 500    # what-if: faster order latency
+```
+
+### How to read each section
+
+1. **Period / uptime / gaps** — trust check before anything else. Low uptime or
+   big gaps mean the conclusions rest on thin data; §3 explains recovering the
+   collector. Gaps cost data, never money (shadow mode holds no positions).
+2. **Edge distribution per path** — how close each path gets to profitable.
+   `best` creeping toward 0 = the interesting column. `rows>0` counts moments
+   that were gross-profitable before the threshold logic.
+3. **Best edge by hour (UTC)** — session patterns (§11.1); tells us *when*
+   opportunities appear. Nigeria is UTC+1.
+4. **Threshold replay** — the referendum table (§13.5). Each line: "had
+   `min_net_edge_pct` been X, we'd have taken N trades netting $Y." Rules that
+   keep it honest: one trade per *episode* (a persisting edge never counts
+   twice), episodes that died faster than our order latency don't count
+   (`died too fast` column), the bar rises with each row's recorded
+   volatility term, and P&L uses the entry moment's edge and depth-adjusted size.
+5. **Verdict** — recommends the profit-maximizing threshold, or says plainly
+   that no setting would have been profitable. The Phase 3 GO/NO-GO gate (§15)
+   is decided by this line after 2–4 weeks — never on hope.
+
+Cadence during the study: glance weekly; decide at the end. Day-to-day negative
+verdicts are expected — calm markets rarely out-price 0.2–0.3% of fees.
+
 ---
 
-**Last updated:** 2026-07-03 (created at Phase 3 start, capturing the
-launchd / log-reading / throttle discussion of the same date).
+**Last updated:** 2026-07-03 (created at Phase 3 start; §3 any-state recovery
+and §8 shadow report added the same day).

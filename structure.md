@@ -220,3 +220,10 @@ confirmation flag in `main.py` — accidental live trading must be structurally 
   startup; `docker-compose.yml` gains `restart: unless-stopped`. README gained
   the three-document index. Still pending in Phase 3: `analytics/shadow_report.py`,
   `dashboard/`.
+- **2026-07-03** — **`analytics/shadow_report.py` built** (+ `analytics/__init__.py`,
+  `tests/unit/test_shadow_report.py`). §13.5 threshold replay: coverage/gap audit,
+  per-path edge distribution, hour-of-day pattern, and the GO/NO-GO sweep —
+  episode-based (a persisting edge is ONE trade), latency-filtered, vol-bar-adjusted,
+  entry-row P&L. Read-only over Postgres; optional `--store` archives to the
+  `reports` table (kind `shadow`). Runbook: operations.md §8. Still pending in
+  Phase 3: `dashboard/`.
