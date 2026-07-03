@@ -1,0 +1,194 @@
+# Operations Runbook — running, watching, stopping the bot
+
+> Third source-of-truth document. [implementation.md](implementation.md) is the
+> WHY, [structure.md](structure.md) is the WHERE — **this file is the HOW to
+> operate.** It captures the operational knowledge that took real discussion to
+> learn (launchd model, log vocabulary, throttle rules) so it never has to be
+> relearned. If day-to-day running ever surprises us, the lesson goes here.
+
+---
+
+## 1. The three processes (and why they never touch)
+
+| Process | Command | Runs when | Talks to |
+|---------|---------|-----------|----------|
+| **Bot** | managed by launchd (see §2) | 24/7, background, **no terminal** | exchanges + Postgres (only writer) |
+| **Dashboard** | `python -m arb.dashboard` | only while you're looking; `q` quits | Postgres read-only (+ `commands` inserts) |
+| **Analytics** | `python -m arb.analytics.shadow_report` | on demand / daily | Postgres read-only |
+
+They meet **only at the database** — never directly:
+
+- The bot is deliberately **deaf**: zero interactive input, ever. A process that
+  waits for a keypress can't be auto-restarted safely (it would hang at a prompt
+  after a 3 a.m. crash). All human control goes around it, not into it.
+- If the bot crashes and restarts while the dashboard is open, the dashboard
+  doesn't flinch — it keeps reading the DB and simply shows a few seconds of no
+  new rows. The reverse too: a dead dashboard is invisible to the bot. The thing
+  that *watches* the money must never be able to take down the thing that
+  *handles* the money.
+- Control (Phase 4+) works by indirection: dashboard inserts a row into the
+  `commands` table → bot polls it every few seconds → executes → marks it done.
+
+## 2. Unattended running (launchd)
+
+launchd is macOS's built-in service manager (the Mac equivalent of systemd).
+Registering the bot with it buys three guarantees: **start at login, restart
+within seconds of a crash, and no terminal needed.** Everything the bot would
+have printed goes to `logs/bot.log` instead.
+
+All management goes through one script:
+
+```
+scripts/launchd.sh install     # one-time: start bot now + at every login
+scripts/launchd.sh status      # running? pid? last exit code? + last log lines
+scripts/launchd.sh logs        # watch the log live (Ctrl-C stops watching, not the bot)
+scripts/launchd.sh stop        # clean stop — STAYS stopped until start/next login
+scripts/launchd.sh restart     # stop + start: how you apply settings.yaml edits
+scripts/launchd.sh uninstall   # fully off, auto-start disabled, Mac may sleep again
+```
+
+**Restart semantics — the part worth memorizing:**
+
+- **Crash (exit ≠ 0)** → launchd relaunches within ~10 s. Automatic, no human.
+- **`stop` (clean exit 0)** → stays stopped. launchd only revives *failures*,
+  so a deliberate stop is respected.
+- **Reboot / login** → starts automatically.
+- **Config**: every start reads `config/settings.yaml` + `.env` fresh from disk
+  — a restart always comes back with exactly what's in the files. There is no
+  in-memory-only configuration to lose.
+- **Cost of any restart**: the few seconds of market data while it was down.
+  Everything else already lives in Postgres.
+
+**Boot-order details (already handled, recorded so nobody re-debugs them):**
+
+- At login the bot can start before Docker has Postgres up. `store/db.py`
+  retries the connection for ~60 s, then exits non-zero so launchd retries.
+- `docker-compose.yml` has `restart: unless-stopped` — the Postgres container
+  returns whenever Docker does. **Docker Desktop itself must be set to “Start
+  at login”** (Docker Desktop → Settings → General).
+- A second launchd job, `com.arb.caffeinate`, keeps the Mac awake while
+  installed (D7 requires the machine not to sleep mid-study). Caveat: closing a
+  laptop lid still sleeps the machine — leave the lid open, on power.
+
+**Emergency fallback that always works:** `kill <pid>` (pid from `status`).
+`main.py` handles the signal cleanly (closes exchanges, flushes the writer);
+in shadow mode a hard kill risks nothing anyway. launchd then restarts it.
+
+## 3. Watching it: the log
+
+```
+tail -f logs/bot.log        # or: scripts/launchd.sh logs
+```
+
+The terminal/log **never shows opportunities** — those go straight to Postgres
+(see §5). The log carries only rare events (startup, reconnects, errors) plus
+**one status line per 60 seconds**. Annotated real example:
+
+```json
+{"event": "status",
+ "feeds": {
+   "binance": {"updates": 3612,            ← book updates received (lifetime)
+               "reconnects": 0,            ← WebSocket re-establishments
+               "guard_rejects": {},        ← broken books thrown away, by reason
+               "silent_for_ms": 42,        ← time since last update from this venue
+               "lag_ms": {"p50": 6, "p95": 14, "p99": 19}},   ← see §4
+   "bybit":   {...}},
+ "written": 646,                           ← opportunity rows inserted to DB
+ "dropped": 0}                             ← rows lost (queue overflow / DB down)
+```
+
+Its job: answer *"alive? data clean? anything degrading?"* in one glance.
+Growth is a few MB/day — truncate `logs/bot.log` whenever you like; the bot
+reopens nothing (launchd holds the file) so do it between restarts, or just
+let it grow for the study and delete after.
+
+## 4. Vocabulary — what the numbers mean
+
+**Latency / lag** — time between the exchange stamping a book update and our
+code receiving it. You are always looking slightly into the past; the question
+is how far.
+
+**Percentiles (p50 / p95 / p99)** — sort the recent lag samples:
+
+- **p50 (median)**: half were faster. Your *typical* experience. Measured: 6 ms.
+- **p95**: only the worst 1-in-20 exceed this. Measured: 14 ms.
+- **p99**: the worst 1-in-100. Measured: 19 ms.
+
+Why not an average? Averages hide disasters: a feed that's 5 ms usually but
+freezes 3 s once a minute *averages* fine — p99 would scream 3000 ms. In
+trading, the rare bad moments are what kill you (an order fired on frozen
+prices), so we watch the tail. Reading rule: **p50 = normal speed, p99 = how
+bad the bad moments get, the gap between them = consistency.** 6→19 ms is
+tight and healthy.
+
+**Negative lag** (Bybit shows ~-34 ms) — the venue's server clock is slightly
+ahead of ours. Benign; it offsets all its percentiles equally and doesn't
+affect trading logic.
+
+**Staleness vs lag** — lag is measured at *arrival*; staleness is the book's
+age when the *scanner* wants to use it. Books older than `staleness_ms`
+(1500 ms) are refused at read time — an opportunity is never computed on old
+prices.
+
+**Reconnect** — the WebSocket dropped and was re-established. A few per day is
+normal internet weather; a burst means the exchange or your connection is
+having problems. While down, that venue's books go stale and are automatically
+excluded from scanning — no bad data enters, only coverage pauses.
+
+**Backoff** — after a failed reconnect, wait longer before each retry
+(1 s, 2 s, 4 s…) instead of hammering the exchange, which can get you
+rate-banned.
+
+**Guard reject** — a book update discarded as nonsense: `crossed_book`
+(bid > ask, impossible), `absurd_spread` (> 5 %, broken data), `empty_side`.
+Counts data *quality*, where lag counts data *speed*. The previous good book
+survives a reject.
+
+**written / dropped** — DB writer counters. `dropped > 0` means rows arrived
+faster than Postgres could take them (queue overflow) or the DB was down.
+Losing shadow samples beats stalling the feed loop — but investigate.
+
+### Normal vs. worrying, at a glance
+
+| Field | Normal | Investigate |
+|-------|--------|-------------|
+| `reconnects` | a few per day | climbing every status line |
+| `guard_rejects` | occasional | steadily growing on one venue |
+| `silent_for_ms` | < a few thousand | tens of seconds while "running" |
+| `lag_ms.p99` | tens of ms | hundreds of ms sustained |
+| `dropped` | 0 | anything persistent > 0 |
+
+## 5. How opportunity logging actually works (it is NOT "every 60 s")
+
+Two different clocks, easily confused:
+
+- The **60-second line** (§3) is a *status summary*. It contains no opportunities.
+- **Opportunity logging is continuous and event-driven.** Every book update
+  (up to ~70/s measured) triggers a rescan; every result passes through the
+  throttle in `store/repo.OpportunityWriter`, which decides write-or-skip:
+
+1. **Above threshold?** → always write. A real opportunity is never lost.
+2. **Edge moved ≥ 0.02 % (a band) since this path's last written row?** → write.
+   Captures the shape of movement.
+3. **Neither, but ≥ 1 s since this path's last row?** → write one heartbeat row,
+   so charts have no gaps.
+4. **Otherwise** → skip; the market didn't meaningfully move.
+
+Measured effect: ~6,000 scans in 90 s became ~1,277 rows — unlimited detection,
+throttled recording, ~820 K rows/day ≈ 10–12 GB per 4-week study (fine locally;
+`logging.heartbeat_sec` is the lever if disk matters — implementation.md §11.3).
+
+## 6. Which stop do I want? (decision table)
+
+| Situation | Do this |
+|-----------|---------|
+| Changed `settings.yaml` / `.env` | `scripts/launchd.sh restart` |
+| Pause briefly (maintenance, curiosity) | `stop`, later `start` |
+| Turn it off properly | `uninstall` |
+| Frozen / acting strange | `kill <pid>` — clean handler, launchd revives it |
+| Postgres down | nothing — bot logs `dropped`, reconnects when DB returns; restart it if you want a clean slate |
+
+---
+
+**Last updated:** 2026-07-03 (created at Phase 3 start, capturing the
+launchd / log-reading / throttle discussion of the same date).

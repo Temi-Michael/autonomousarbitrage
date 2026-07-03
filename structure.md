@@ -1,7 +1,8 @@
 # Project Structure — Source of Truth
 
-> Companion to [implementation.md](implementation.md). That file says WHAT we build
-> and WHY; this file says WHERE everything lives and WHAT EACH PIECE DOES.
+> Companion to [implementation.md](implementation.md) (WHAT/WHY) and
+> [operations.md](operations.md) (HOW to run/watch/stop). This file says WHERE
+> everything lives and WHAT EACH PIECE DOES.
 > **Rule: if a file or folder is not in this document, it does not exist.** Every
 > commit that adds/moves/removes a file updates this document in the same commit.
 
@@ -23,7 +24,8 @@
 autonomousArbitrage/
 ├── implementation.md        # planning + validation source of truth (the WHY)
 ├── structure.md             # this file — repository map (the WHERE)
-├── README.md                # quick start: setup, run, dashboard, testnet flags
+├── operations.md            # runbook: launchd, log/status vocabulary, stop matrix (the HOW)
+├── README.md                # quick start + document index
 ├── .gitignore               # .env, __pycache__/, logs/, *.local.*  — from commit #1
 ├── .env.example             # template of every env var we need — NEVER real values
 ├── pyproject.toml           # package metadata, dependencies, entrypoints
@@ -88,9 +90,12 @@ autonomousArbitrage/
 │   ├── replay/              # recorded real WebSocket data replayed against feeds/ guards
 │   └── chaos/               # injected timeouts/gaps/rejections — every §12.2 + §12.3 branch
 │
-└── scripts/
-    ├── verify_venues.py     # one-shot: connectivity, fees, market filters per venue (Phase 1 check)
-    └── record_fixture.py    # capture live WS streams into tests/replay fixtures
+├── scripts/
+│   ├── verify_venues.py     # one-shot: connectivity, fees, market filters per venue (Phase 1 check)
+│   ├── record_fixture.py    # capture live WS streams into tests/replay fixtures
+│   └── launchd.sh           # install/stop/start/restart/status/logs/uninstall the bot as a macOS service (operations.md §2)
+│
+└── logs/                    # runtime only, gitignored — launchd redirects bot output to logs/bot.log
 ```
 
 ---
@@ -206,3 +211,12 @@ confirmation flag in `main.py` — accidental live trading must be structurally 
   Postgres owns 5432). Still not created: `execution/` (Phase 4 gate), `risk/`,
   `dashboard/`, `analytics/`, `alerts/`, `setup.py`, `models` execution types,
   `tests/chaos/`.
+- **2026-07-03** — **Phase 3 started: unattended running + operations runbook.**
+  Added `operations.md` (third source-of-truth doc: the HOW — launchd model,
+  status-line/latency vocabulary, §11.3 throttle rules, stop decision table) and
+  `scripts/launchd.sh` (two LaunchAgents: `com.arb.bot` with
+  restart-on-crash/start-at-login, `com.arb.caffeinate` keeping the Mac awake
+  per D7). Boot-order hardening: `store/db.py` retries Postgres for ~60 s at
+  startup; `docker-compose.yml` gains `restart: unless-stopped`. README gained
+  the three-document index. Still pending in Phase 3: `analytics/shadow_report.py`,
+  `dashboard/`.

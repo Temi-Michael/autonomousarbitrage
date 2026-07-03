@@ -3,6 +3,9 @@ services:
   db:
     image: postgres:16
     container_name: arb-postgres
+    # unattended running (operations.md): container comes back with Docker
+    # after reboot; Docker Desktop itself must be set to start at login
+    restart: unless-stopped
     environment:
       POSTGRES_USER: arb
       POSTGRES_PASSWORD: arb

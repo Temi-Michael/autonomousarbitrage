@@ -2,8 +2,9 @@
 
 > **Working agreement:** We design together. Nothing gets built that isn't understood
 > by both of us and recorded here. This file is the source of truth for planning
-> AND validation; its companion [structure.md](structure.md) is the source of truth
-> for the repository layout. All decisions D1–D5 resolved 2026-07-02 (§17);
+> AND validation; its companions: [structure.md](structure.md) for the repository
+> layout (WHERE), [operations.md](operations.md) for day-to-day running —
+> launchd, log reading, stop/start (HOW). All decisions D1–D5 resolved 2026-07-02 (§17);
 > understanding checkpoint on both strategies passed. Phase 1 starts on user go-ahead.
 
 ---
@@ -913,7 +914,14 @@ measured on home latency are conservative — a future VPS only improves them.
   Homebrew Postgres owns 5432 (found by the first smoke run, fixed same day).
 
 ### Phase 3 — Shadow Mode (the profitability referendum)
+
+Operating manual for this phase: **[operations.md](operations.md)** — launchd
+commands, how to read the log/status line, what's normal vs. worrying.
+
 - [ ] Runs unattended 24/7 for 2–4 weeks (auto-restart, disconnect recovery proven)
+      — *launchd service installed 2026-07-03 (`scripts/launchd.sh`): restart-on-crash,
+      start-at-login, sleep guard, DB-boot-race retry; box closes when the study
+      finishes with the uptime record to show for it*
 - [ ] CLI dashboard v1 reading from DB
 - [ ] Analysis: opportunity frequency, size, duration, per-pair/per-venue distribution
 - [ ] **GO/NO-GO:** would-have-been P&L clearly positive after realistic fees+slippage?
@@ -1068,5 +1076,5 @@ built "because it would be cool."
 
 ---
 
-**Last Updated:** 2026-07-02 (v2.2 — D5 closed; §12.3 triangular execution flow; §14.1 failover model; §18 wins/backlog; structure.md created)
-**Status:** Planning complete. All decisions D1–D5 resolved; only D6 (pairs universe) intentionally waits for shadow data. Phase 1 begins on user go-ahead.
+**Last Updated:** 2026-07-03 (Phases 1–2 complete; Phase 3 started — operations.md created as the third source-of-truth doc, launchd unattended running installed)
+**Status:** Shadow study infrastructure live. Remaining Phase 3 builds: `analytics/shadow_report.py`, `dashboard/`. D6 (pairs universe) resolves from shadow data at the GO/NO-GO gate.

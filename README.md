@@ -4,8 +4,16 @@ Shadow-first crypto arbitrage: triangular (Binance) + cross-exchange
 (Binance↔Bybit). Nothing trades until shadow data proves the edge exists —
 see the validation gates in [implementation.md](implementation.md) §15.
 
-- **[implementation.md](implementation.md)** — planning + validation source of truth (the WHY)
-- **[structure.md](structure.md)** — repository map (the WHERE); if a file isn't in it, it doesn't exist
+## Documents (start here)
+
+| Document | Question it answers |
+|----------|--------------------|
+| **[implementation.md](implementation.md)** | **WHY** — strategy, every decision + rationale, edge cases, validation gates |
+| **[structure.md](structure.md)** | **WHERE** — repository map; if a file isn't in it, it doesn't exist |
+| **[operations.md](operations.md)** | **HOW** — run/watch/stop the bot; launchd, log & status-line vocabulary, logging throttle |
+
+Rule of thumb: "should we build X?" → implementation.md · "where does X live?"
+→ structure.md · "how do I run/read/stop X?" → operations.md.
 
 ## Quick start (Phase 1)
 
@@ -31,6 +39,19 @@ cp .env.example .env
 | `python -m arb.setup` | one-shot setup wizard: strategy, venues, thresholds |
 | `python -m arb.main` | the bot: feeds → detection → (after Phase 4 GO) execution |
 | `python -m arb.dashboard` | Textual CLI dashboard, read-only over Postgres |
+
+## Unattended running (Phase 3 — the shadow study)
+
+The bot runs 24/7 as a background service; full guide in
+[operations.md](operations.md):
+
+```bash
+scripts/launchd.sh install    # start now + at every login, restart on crash
+scripts/launchd.sh status     # alive? pid? last log lines
+scripts/launchd.sh logs       # watch live (Ctrl-C stops watching, not the bot)
+scripts/launchd.sh stop       # clean stop; 'start' or next login resumes
+scripts/launchd.sh uninstall  # fully off
+```
 
 Testnet is the default. `ARB_ENV=live` additionally requires an explicit
 confirmation flag — accidental live trading is structurally hard.
