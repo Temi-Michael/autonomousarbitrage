@@ -332,7 +332,85 @@ Quitting only closes your window — the bot doesn't notice.
 If any tab shows "DB unreachable — retrying", Postgres is down (§3); the
 dashboard keeps retrying by itself and recovers when the database returns.
 
+## 10. Full stop and full restart (everything off, then everything on)
+
+Four layers stack in dependency order. **Docker Desktop → Postgres → bot →
+dashboard.** Each layer needs the one below it, so the rule is simple:
+
+- **To STOP everything:** go top-down (dashboard first, Docker last) — never
+  yank the database out from under something still reading it.
+- **To START everything:** go bottom-up (Docker first, dashboard last) — each
+  layer waits for its foundation.
+
+Nothing here can lose data: the recorded opportunities live in the `pgdata`
+Docker volume on disk, which survives stopping the container, quitting Docker,
+and rebooting. The only thing a full stop costs is the market data during the
+minutes you're off — shadow mode holds no positions (§14.1).
+
+### Stop everything (top-down)
+
+```bash
+cd ~/Desktop/claudeBot/autonomousArbitrage
+
+# 1. Dashboard — just press q in its window, or if it's elsewhere:
+pkill -f arb.dashboard
+
+# 2. Bot — 'uninstall' is the true off switch: stops the bot AND the caffeinate
+#    sleep-guard AND disables auto-start-at-login. (Use 'stop' instead only if
+#    you want it to auto-return at next login — see §7.)
+scripts/launchd.sh uninstall
+
+# 3. Postgres container (data volume is preserved)
+docker compose stop
+
+# 4. Docker Desktop app itself
+osascript -e 'quit app "Docker"'
+```
+
+`uninstall` (not `stop`) is the honest "everything off": it also stops
+`caffeinate`, so the Mac can sleep again and stops draining battery — the right
+choice when you're deliberately shutting down (recall the CPU/battery cost is
+live-only; off means zero cost). Trade-off: restart is `install`, not `start`.
+
+### Start everything (bottom-up)
+
+```bash
+cd ~/Desktop/claudeBot/autonomousArbitrage   # always be in the repo first
+
+open -a Docker                 # 1. Docker Desktop — wait until its whale icon settles
+docker compose up -d           # 2. Postgres (recreates/starts the container)
+scripts/launchd.sh install     # 3. bot — reinstalls the service, starts it + caffeinate + auto-start
+scripts/launchd.sh status      # 4. confirm: 'state = running', then a "status" line within a minute
+```
+
+Then, **only if you want to watch** (optional — the bot runs without it):
+
+```bash
+.venv/bin/python -m arb.dashboard   # 5. the live view; q to quit, doesn't affect the bot
+```
+
+### Which environment for which step (the venv question)
+
+| Step | Needs the venv? | Why |
+|------|-----------------|-----|
+| `open -a Docker`, `docker compose …`, `osascript` | **No** | not Python at all |
+| `scripts/launchd.sh …`, `pkill` | **No** | the script points launchd straight at `.venv/bin/python` for you |
+| `python -m arb.dashboard` / `arb.analytics.…` **run by hand** | **Yes** | either `source .venv/bin/activate` first, or spell it out as `.venv/bin/python -m …` |
+
+Rule of thumb: **you only need the venv when *you* type `python`.** The service
+and the Docker commands never need it. When in doubt, use the explicit
+`.venv/bin/python` form and the question disappears.
+
+### If you'd rather not fully uninstall
+
+`uninstall`/`install` is the cleanest full off/on and lets the Mac sleep. If you
+only want a pause and plan to be back soon on the same login session, `scripts/
+launchd.sh stop` then later `start` is lighter (keeps the service registered) —
+but it leaves the sleep-guard behavior and auto-start in place. Both are correct;
+pick by whether you want the machine to truly rest (uninstall) or just idle the
+bot briefly (stop). Full matrix in §7.
+
 ---
 
 **Last updated:** 2026-07-03 (created at Phase 3 start; §3 any-state recovery,
-§8 shadow report, §9 dashboard added the same day).
+§8 shadow report, §9 dashboard, §10 full stop/restart added the same day).
