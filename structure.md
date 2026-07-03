@@ -73,8 +73,10 @@ autonomousArbitrage/
 │   │   └── telegram.py      # real-time alerts + daily report push; queues locally if Telegram down
 │   │
 │   ├── dashboard/           # run mode 2 — Textual CLI, READ-ONLY over Postgres (§9)
-│   │   ├── app.py           # entrypoint: python -m arb.dashboard
-│   │   └── screens/         # live.py, opportunities.py, inventory.py, pnl.py, health.py, control.py
+│   │   ├── app.py           # the app: Live / Opportunities / Health tabs, per-tab refresh cadence
+│   │   ├── queries.py       # all dashboard SQL; pool is server-enforced read-only
+│   │   ├── fmt.py           # pure formatting helpers (unit-tested)
+│   │   └── screens/         # Phase 4+: control.py + inventory/pnl — tabs graduate to screens then
 │   │
 │   ├── analytics/           # run mode 3 — offline analysis, never in the trading loop (§11.2)
 │   │   ├── shadow_report.py # Phase 3 GO/NO-GO: opportunity frequency/size/duration, threshold replay (§13.5), session patterns
@@ -227,3 +229,13 @@ confirmation flag in `main.py` — accidental live trading must be structurally 
   entry-row P&L. Read-only over Postgres; optional `--store` archives to the
   `reports` table (kind `shadow`). Runbook: operations.md §8. Still pending in
   Phase 3: `dashboard/`.
+- **2026-07-03** — **`dashboard/` built — Phase 3 build complete.** `app.py`
+  (Textual, three tabs: Live edges w/ §13.4 bar+distance, Opportunities 24 h,
+  Health w/ BOT ALIVE/SILENT), `queries.py` (all SQL; pool opened with
+  `default_transaction_read_only=on` — read-only enforced by Postgres, not by
+  convention; verified live: test INSERT refused), `fmt.py` (+ unit tests, 45
+  total green). Design deltas from the original sketch, recorded: tabs in one
+  app instead of `screens/` modules (three read-only views don't justify the
+  indirection; `screens/` arrives with Control in Phase 4), and NO Control tab
+  yet — the bot doesn't poll `commands` until Phase 4, and a pause button that
+  does nothing would be dishonest UI. Runbook: operations.md §9.

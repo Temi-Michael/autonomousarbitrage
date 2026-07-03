@@ -922,7 +922,11 @@ commands, how to read the log/status line, what's normal vs. worrying.
       — *launchd service installed 2026-07-03 (`scripts/launchd.sh`): restart-on-crash,
       start-at-login, sleep guard, DB-boot-race retry; box closes when the study
       finishes with the uptime record to show for it*
-- [ ] CLI dashboard v1 reading from DB
+- [x] CLI dashboard v1 reading from DB — *built + live-verified 2026-07-03:
+      three tabs (Live edges with §13.4 bar/distance, Opportunities 24 h, Health);
+      read-only enforced by Postgres itself (`default_transaction_read_only=on`,
+      test write refused); Control tab deliberately absent until the bot polls
+      `commands` (Phase 4). Runbook: operations.md §9*
 - [ ] Analysis: opportunity frequency, size, duration, per-pair/per-venue distribution
       — *tool built 2026-07-03 (`analytics/shadow_report.py`, runbook operations.md §8):
       §13.5 replay verified on day-one data (verdict honestly negative, as expected);

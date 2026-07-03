@@ -291,7 +291,48 @@ python -m arb.analytics.shadow_report --latency-ms 500    # what-if: faster orde
 Cadence during the study: glance weekly; decide at the end. Day-to-day negative
 verdicts are expected — calm markets rarely out-price 0.2–0.3% of fees.
 
+## 9. The dashboard — watching live
+
+A full-screen terminal app (like `htop`): tables that update in place,
+keyboard-driven, opened only when *you* want to look. Closing it (or it
+crashing) cannot affect the bot — its database connection is **server-enforced
+read-only** (Postgres itself refuses any write it could ever attempt), and it
+never holds exchange credentials.
+
+### From any state, step by step
+
+Needs Postgres up. The bot is optional — with the bot down you'll see the
+Health tab say BOT SILENT and Live say "no rows", which is itself useful.
+
+```bash
+cd ~/Desktop/claudeBot/autonomousArbitrage    # 1. be in the repo
+open -a Docker && docker compose up -d        # 2. both no-ops if already running
+.venv/bin/python -m arb.dashboard             # 3. takes over the terminal
+```
+
+**Keys:** `1` / `2` / `3` switch tabs · `r` refresh now · `q` quit.
+Quitting only closes your window — the bot doesn't notice.
+
+### The three tabs
+
+1. **Live edges** (refreshes every 2 s) — freshest scan per path. Columns to
+   care about: **net edge** (colour: red = far, yellow = within 0.05% of
+   break-even, green = profitable), **bar** (the §13.4 firing line: configured
+   min edge + the live volatility term), **distance** (net edge − bar; the
+   number that must reach zero for a trade to fire). `age` should sit at 0–2 s
+   — anything old means stale feeds.
+2. **Opportunities (24 h)** (every 30 s) — per-path shape of the last day
+   (best/worst/row counts) plus the latest 20 above-threshold moments. That
+   list is complete, never sampled — above-bar rows are always written (§11.3).
+3. **Health** (every 5 s) — the §4 status-line numbers as a table: BOT
+   ALIVE/SILENT (heartbeat age; silent > 90 s = bot down), per-venue updates /
+   reconnects / guard rejects / lag percentiles, DB write rate, and a tail of
+   warning/error events.
+
+If any tab shows "DB unreachable — retrying", Postgres is down (§3); the
+dashboard keeps retrying by itself and recovers when the database returns.
+
 ---
 
-**Last updated:** 2026-07-03 (created at Phase 3 start; §3 any-state recovery
-and §8 shadow report added the same day).
+**Last updated:** 2026-07-03 (created at Phase 3 start; §3 any-state recovery,
+§8 shadow report, §9 dashboard added the same day).
