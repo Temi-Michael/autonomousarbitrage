@@ -619,6 +619,10 @@ so **logging is throttled at the source**, not cleaned up afterwards:
   threshold (always logged, never throttled).
 - Expected volume: ~300–400K rows/day ≈ 150–200 MB/day → a 4-week shadow run
   totals ~5–8 GB. Fine on local disk.
+- **Measured 2026-07-03 (Phase 2 smoke run):** ~9.5 rows/sec across 8
+  path-directions ≈ 820K rows/day ≈ 350–400 MB/day → 4-week shadow ≈ 10–12 GB.
+  Roughly 2× the estimate (heartbeat dominates in calm markets: 8 keys × 1/sec).
+  Still fine locally; `logging.heartbeat_sec` is the lever if disk ever matters.
 
 **Retention rules:**
 1. **Never prune during or before analyzing a shadow run** — below-threshold rows
@@ -892,11 +896,21 @@ measured on home latency are conservative — a future VPS only improves them.
       intents, orders, fills, balances, events, commands, reports)
 - [x] Decisions in §17 resolved and recorded (D1–D5, D7; D6 stays open by design until shadow data)
 
-### Phase 2 — Detection Engine (no trading code at all)
-- [ ] WebSocket order-book streams from both venues, with resnapshot-on-gap logic
-- [ ] Staleness / crossed-book / absurd-spread guards (§13.3) implemented and unit-tested
-- [ ] Fee-adjusted, depth-aware executable-spread calculation (§13.2), `Decimal` throughout
-- [ ] Every opportunity (above and below threshold) logged to DB with full context
+### Phase 2 — Detection Engine (no trading code at all) ✅ COMPLETED 2026-07-03
+- [x] WebSocket order-book streams from both venues, with resnapshot-on-gap logic
+      (ccxt.pro nonce-checked books; reconnect with doubling backoff; learned live:
+      Bybit spot WS only accepts depth limits 1/50/200/1000 — request-limit adapter added)
+- [x] Staleness / crossed-book / absurd-spread guards (§13.3) implemented and unit-tested
+      (write-time rejects + read-time staleness; rejected books never displace good ones)
+- [x] Fee-adjusted, depth-aware executable-spread calculation (§13.2), `Decimal` throughout
+      (three parallel walks per path: top-of-book / VWAP / fee-in-kind-net, so slippage and
+      fees are measured, not assumed; float-ban on money-path files enforced by AST test)
+- [x] Every opportunity (above and below threshold) logged to DB with full context
+      (§11.3 throttle at the source; queue-decoupled writer so DB latency never delays a scan)
+- Tests: 33 passing — 32 unit + full-pipeline replay over 946 recorded real book updates
+  (fixture: 20 s live capture, both venues, committed to tests/replay/fixtures/).
+- Port note: local Postgres container moved to host port 5433 — the machine's own
+  Homebrew Postgres owns 5432 (found by the first smoke run, fixed same day).
 
 ### Phase 3 — Shadow Mode (the profitability referendum)
 - [ ] Runs unattended 24/7 for 2–4 weeks (auto-restart, disconnect recovery proven)

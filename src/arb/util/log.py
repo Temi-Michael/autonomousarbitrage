@@ -26,3 +26,10 @@ def setup(level: str = "INFO") -> None:
 
 def get(name: str, **initial_context) -> structlog.BoundLogger:
     return structlog.get_logger(name, **initial_context)
+
+
+def to_json(obj) -> str:
+    """Serialize odd types (Decimal, deque) the way the JSONB columns expect."""
+    import json
+
+    return json.dumps(obj, default=str)

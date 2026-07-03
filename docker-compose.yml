@@ -8,7 +8,8 @@ services:
       POSTGRES_PASSWORD: arb
       POSTGRES_DB: arb
     ports:
-      - "5432:5432"
+      # 5433 on the host: the user's own Homebrew Postgres owns 5432
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./src/arb/store/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro

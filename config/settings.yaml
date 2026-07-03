@@ -23,6 +23,12 @@ thresholds:
   daily_loss_halt_pct: 2.0    # §8.2 circuit breaker
   capital_buffer_pct: 10      # §8.5 — never plan a cycle against 100% of balance
 
+feeds:
+  book_depth_levels: 20
+  staleness_ms: 1500            # §13.3 — books older than this are not scanned
+  absurd_spread_pct: 5          # §13.3 — spread wider than this = broken data, skip
+  assumed_order_latency_ms: 1000  # §13.4 vol×latency term; Phase 1 measured 750–1500 ms
+
 logging:
   # Opportunity-log throttle (§11.3): band-crossing OR heartbeat OR above-threshold.
   edge_band_pct: 0.02

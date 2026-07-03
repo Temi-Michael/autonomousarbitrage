@@ -194,3 +194,15 @@ confirmation flag in `main.py` — accidental live trading must be structurally 
   reachable, all D6 pairs trading, schema's 8 tables created in local Postgres.
   Everything else in the layout above remains **planned, not yet created** —
   Phase 2 builds `feeds/` and `engine/` next.
+- **2026-07-03** — **Phase 2 built**: `models.py`, `config.py`, `main.py`,
+  `feeds/{stream,books,health}.py`, `engine/{triangular,cross,depth,fees,
+  thresholds}.py`, `store/{db,repo}.py`, `scripts/record_fixture.py`,
+  `tests/unit/` (6 files, incl. the float-ban AST test), `tests/replay/`
+  (+ committed 20 s live fixture). Design notes: shadow mode is structural —
+  `main.py` contains no execution wire at all; opportunity writes are
+  queue-decoupled from the feed loop (§11.3 throttle in `repo.OpportunityWriter`);
+  the §13.4 vol×latency term lives in `main.Bot._decide`, fed by per-symbol
+  `RollingVol`. Postgres host port changed 5432→5433 (machine's own Homebrew
+  Postgres owns 5432). Still not created: `execution/` (Phase 4 gate), `risk/`,
+  `dashboard/`, `analytics/`, `alerts/`, `setup.py`, `models` execution types,
+  `tests/chaos/`.
