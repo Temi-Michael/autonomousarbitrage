@@ -69,6 +69,21 @@ scripts/launchd.sh uninstall   # fully off, auto-start disabled, Mac may sleep a
 - A second launchd job, `com.arb.caffeinate`, keeps the Mac awake while
   installed (D7 requires the machine not to sleep mid-study). Caveat: closing a
   laptop lid still sleeps the machine — leave the lid open, on power.
+- **The repo must NOT live under `~/Desktop`, `~/Documents`, or `~/Downloads`**
+  (learned the hard way 2026-07-06, cost a debugging session): macOS TCC privacy
+  protection silently denies launchd agents access to those folders. Symptom:
+  `last exit code = 78: EX_CONFIG`, "spawn scheduled" forever, and a log that
+  never updates — while the exact same command works by hand in a terminal
+  (Terminal.app has its own TCC grant; background agents don't). It can even
+  work at first and break after a reboot re-arms enforcement. That's why the
+  repo lives at `~/arb` (home root — unprotected). If it ever moves again:
+  stay out of TCC-protected folders, rebuild `.venv` at the new path (venvs
+  bake in absolute paths), and `scripts/launchd.sh install` regenerates the
+  plists with the new location.
+- The bot is launched via `scripts/run_bot.sh` (a `/bin/bash` wrapper that
+  `exec`s the venv Python) rather than pointing launchd at the interpreter
+  symlink directly — sturdier across reboots, and it timestamps every
+  (re)start in the log.
 
 **Emergency fallback that always works:** `kill <pid>` (pid from `status`).
 `main.py` handles the signal cleanly (closes exchanges, flushes the writer);
@@ -248,7 +263,7 @@ irrelevant (running, stopped, crashed — the report only reads what's already
 recorded).
 
 ```bash
-cd ~/Desktop/claudeBot/autonomousArbitrage   # 1. be in the repo
+cd ~/arb   # 1. be in the repo
 open -a Docker                               # 2. no-op if already running
 docker compose up -d                         # 3. no-op if already up
 source .venv/bin/activate                    # 4. or use .venv/bin/python directly
@@ -305,7 +320,7 @@ Needs Postgres up. The bot is optional — with the bot down you'll see the
 Health tab say BOT SILENT and Live say "no rows", which is itself useful.
 
 ```bash
-cd ~/Desktop/claudeBot/autonomousArbitrage    # 1. be in the repo
+cd ~/arb    # 1. be in the repo
 open -a Docker && docker compose up -d        # 2. both no-ops if already running
 .venv/bin/python -m arb.dashboard             # 3. takes over the terminal
 ```
@@ -350,7 +365,7 @@ minutes you're off — shadow mode holds no positions (§14.1).
 ### Stop everything (top-down)
 
 ```bash
-cd ~/Desktop/claudeBot/autonomousArbitrage
+cd ~/arb
 
 # 1. Dashboard — just press q in its window, or if it's elsewhere:
 pkill -f arb.dashboard
@@ -375,7 +390,7 @@ live-only; off means zero cost). Trade-off: restart is `install`, not `start`.
 ### Start everything (bottom-up)
 
 ```bash
-cd ~/Desktop/claudeBot/autonomousArbitrage   # always be in the repo first
+cd ~/arb   # always be in the repo first
 
 open -a Docker                 # 1. Docker Desktop — wait until its whale icon settles
 docker compose up -d           # 2. Postgres (recreates/starts the container)

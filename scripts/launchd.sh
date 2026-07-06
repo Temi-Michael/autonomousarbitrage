@@ -33,9 +33,8 @@ write_plists() {
   <key>Label</key><string>$BOT_LABEL</string>
   <key>ProgramArguments</key>
   <array>
-    <string>$PYTHON</string>
-    <string>-m</string>
-    <string>arb.main</string>
+    <string>/bin/bash</string>
+    <string>$REPO/scripts/run_bot.sh</string>
   </array>
   <key>WorkingDirectory</key><string>$REPO</string>
   <key>StandardOutPath</key><string>$LOG</string>
