@@ -19,3 +19,8 @@ services:
 
 volumes:
   pgdata:
+    # Pinned name: the data volume predates the 2026-07-06 repo move (the old
+    # folder was autonomousArbitrage, and compose names volumes after the
+    # project dir). Without this pin, running compose from ~/arb would create
+    # and use an EMPTY arb_pgdata volume — silently hiding all collected data.
+    name: autonomousarbitrage_pgdata

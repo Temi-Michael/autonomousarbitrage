@@ -80,6 +80,17 @@ scripts/launchd.sh uninstall   # fully off, auto-start disabled, Mac may sleep a
   stay out of TCC-protected folders, rebuild `.venv` at the new path (venvs
   bake in absolute paths), and `scripts/launchd.sh install` regenerates the
   plists with the new location.
+- **Two more move lessons (2026-07-06, found the hard way):** (a) the old
+  Postgres *container* dies permanently after a repo move — it has the old
+  schema.sql path baked in. Harmless: `docker rm arb-postgres` then
+  `docker compose up -d`; data lives in the volume, not the container. (b)
+  Docker names volumes after the project FOLDER, so compose from a new folder
+  silently creates a fresh EMPTY volume and the data seems gone. That's why
+  docker-compose.yml pins `name: autonomousarbitrage_pgdata` — never remove
+  that pin without migrating the data first.
+- If `docker ps` returns `500 Internal Server Error`, Docker Desktop's engine
+  is wedged (usually from being quit mid-startup): fully quit Docker Desktop,
+  wait ~10 s, `open -a Docker`, wait for the engine, retry.
 - The bot is launched via `scripts/run_bot.sh` (a `/bin/bash` wrapper that
   `exec`s the venv Python) rather than pointing launchd at the interpreter
   symlink directly — sturdier across reboots, and it timestamps every
