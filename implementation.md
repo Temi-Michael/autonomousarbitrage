@@ -4,7 +4,8 @@
 > by both of us and recorded here. This file is the source of truth for planning
 > AND validation; its companions: [structure.md](structure.md) for the repository
 > layout (WHERE), [operations.md](operations.md) for day-to-day running —
-> launchd, log reading, stop/start (HOW). All decisions D1–D5 resolved 2026-07-02 (§17);
+> launchd, log reading, stop/start (HOW). Dated whole-project snapshot:
+> [HANDOFF.md](HANDOFF.md). Rules for AI tools: [CLAUDE.md](CLAUDE.md). All decisions D1–D5 resolved 2026-07-02 (§17);
 > understanding checkpoint on both strategies passed. Phase 1 starts on user go-ahead.
 
 ---
@@ -934,6 +935,20 @@ commands, how to read the log/status line, what's normal vs. worrying.
 - [ ] **GO/NO-GO:** would-have-been P&L clearly positive after realistic fees+slippage?
       If NO → change pairs/venues/strategy and re-run. **Do not proceed to Phase 4 on hope.**
 
+**Interim result (2026-07-07):** ~18 h of real collection (19.8% uptime over
+3.9 days, 648,727 rows). Every path stayed net-negative except one flicker:
+cross binance→bybit reached +0.0984% (hour 15 UTC). It died in under 1 s,
+faster than our latency could have acted. The replay found **0 trades at every
+threshold from 0.05% to 0.50%**. That is the expected answer for majors in a
+calm market on home latency, and not a reason to loosen thresholds. D6 (adding
+long-tail pairs) was recommended and parked by the owner.
+
+**Dataset lost (found 2026-12-03):** the bot was uninstalled after 2026-07-08,
+and the Docker volume holding all opportunity rows no longer exists (cause
+outside the repo, most likely a Docker Desktop reset/cleanup or volume prune).
+**The 2–4 week study restarts from zero.** The findings above survive as
+recorded text. Backup procedure added to operations.md §2.
+
 ### Phase 4 — Execution Engine (testnet)
 - [ ] Order placement with clientOrderId idempotency; timeout-recovery path tested by simulating timeouts
 - [ ] Concurrent two-leg execution; every §12.2 failure branch exercised deliberately
@@ -1083,5 +1098,5 @@ built "because it would be cool."
 
 ---
 
-**Last Updated:** 2026-07-03 (Phases 1–2 complete; Phase 3 started — operations.md created as the third source-of-truth doc, launchd unattended running installed)
-**Status:** Shadow study infrastructure live. Remaining Phase 3 builds: `analytics/shadow_report.py`, `dashboard/`. D6 (pairs universe) resolves from shadow data at the GO/NO-GO gate.
+**Last Updated:** 2026-12-03 (HANDOFF.md + CLAUDE.md added; Phase 3 interim result and dataset loss recorded in §15)
+**Status:** All Phase 3 builds complete (unattended running, shadow report, dashboard). The shadow study itself must restart from zero after the July dataset was lost. Bot currently uninstalled. D6 (pairs universe) resolves from shadow data at the GO/NO-GO gate. Current-state snapshot: [HANDOFF.md](HANDOFF.md) §1.

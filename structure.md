@@ -25,6 +25,8 @@ autonomousArbitrage/
 ├── implementation.md        # planning + validation source of truth (the WHY)
 ├── structure.md             # this file — repository map (the WHERE)
 ├── operations.md            # runbook: launchd, log/status vocabulary, stop matrix (the HOW)
+├── HANDOFF.md               # dated full-project snapshot for anyone picking it up cold (no sensitive info)
+├── CLAUDE.md                # rules every AI tool must follow here (auto-loaded by Claude Code)
 ├── README.md                # quick start + document index
 ├── .gitignore               # .env, __pycache__/, logs/, *.local.*  — from commit #1
 ├── .env.example             # template of every env var we need — NEVER real values
@@ -250,3 +252,11 @@ confirmation flag in `main.py` — accidental live trading must be structurally 
   the bot is now launched through `run_bot.sh` (bash wrapper `exec`ing the
   venv Python) instead of exec'ing the interpreter symlink directly. Verified
   at the new location: rows flowing, `kill -9` recovery in ~10 s.
+- **2026-12-03** — **`HANDOFF.md` + `CLAUDE.md` added.** HANDOFF.md is a dated
+  snapshot of the whole project (state, architecture, math, results, lessons,
+  roadmap), written to exclude sensitive info. CLAUDE.md collects every rule an
+  AI tool must follow, consolidated from the working agreement and the three
+  source-of-truth docs. State found while writing them: bot uninstalled since
+  2026-07-08, and the `autonomousarbitrage_pgdata` volume + container no longer
+  exist (cause unknown, outside the repo). The shadow dataset is lost and the
+  study restarts from zero. Recorded in implementation.md §15 and operations.md §2.

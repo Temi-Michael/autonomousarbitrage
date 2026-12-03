@@ -91,6 +91,18 @@ scripts/launchd.sh uninstall   # fully off, auto-start disabled, Mac may sleep a
 - If `docker ps` returns `500 Internal Server Error`, Docker Desktop's engine
   is wedged (usually from being quit mid-startup): fully quit Docker Desktop,
   wait ~10 s, `open -a Docker`, wait for the engine, retry.
+- **The data volume itself can vanish (found 2026-12-03):** sometime after
+  2026-07-08 the `autonomousarbitrage_pgdata` volume and the container were
+  deleted outside the repo, and the whole shadow dataset went with them. Docker
+  Desktop's *Troubleshoot → Reset / Clean up data* and `docker volume prune`
+  (which removes volumes of *stopped* containers) both do exactly this. **Before
+  any Docker reset, cleanup, or prune, back up first** (Postgres must be running):
+  `docker exec arb-postgres pg_dump -U arb arb > ~/arb-backup-$(date +%F).sql`
+  (written outside the repo, never committed). Restore into a fresh container
+  with `docker exec -i arb-postgres psql -U arb -d arb < ~/arb-backup-DATE.sql`.
+  If the volume is already gone, `docker compose up -d` simply creates a new
+  empty one with the pinned name and the schema auto-applies. Only the data is
+  lost, never the code.
 - The bot is launched via `scripts/run_bot.sh` (a `/bin/bash` wrapper that
   `exec`s the venv Python) rather than pointing launchd at the interpreter
   symlink directly — sturdier across reboots, and it timestamps every

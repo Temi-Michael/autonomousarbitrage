@@ -11,9 +11,12 @@ see the validation gates in [implementation.md](implementation.md) §15.
 | **[implementation.md](implementation.md)** | **WHY** — strategy, every decision + rationale, edge cases, validation gates |
 | **[structure.md](structure.md)** | **WHERE** — repository map; if a file isn't in it, it doesn't exist |
 | **[operations.md](operations.md)** | **HOW** — run/watch/stop the bot; launchd, log & status-line vocabulary, logging throttle |
+| **[HANDOFF.md](HANDOFF.md)** | **EVERYTHING, ONCE** — dated snapshot: current state, full story, results, lessons (start here if new) |
+| **[CLAUDE.md](CLAUDE.md)** | **RULES** — what AI tools working in this repo must and must not do (auto-loaded by Claude Code) |
 
 Rule of thumb: "should we build X?" → implementation.md · "where does X live?"
-→ structure.md · "how do I run/read/stop X?" → operations.md.
+→ structure.md · "how do I run/read/stop X?" → operations.md · "I'm new, what's
+going on?" → HANDOFF.md.
 
 ## Quick start (Phase 1)
 
